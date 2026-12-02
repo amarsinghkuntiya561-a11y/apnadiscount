@@ -1,0 +1,6 @@
+{
+  "name": "ApnaDiscount",
+  "description": "Curated Indian shopping deals across Amazon and Flipkart for electronics, mobiles, laptops, home appliances, and fashion with transparent pricing and beginner-friendly product management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

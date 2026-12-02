@@ -1,0 +1,234 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isPrimaryAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'amarsinghkuntiya561@gmail.com';
+    }
+
+    function isAdmin() {
+      return isPrimaryAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidDeal(data) {
+      let requiredKeys = [
+        'title', 'brand', 'store', 'category', 'highlight', 'description',
+        'imageUrl', 'pricingMode', 'affiliateUrl', 'isBestDeal', 'isLatest',
+        'isTrending', 'lastChecked', 'createdBy', 'createdAt', 'updatedAt'
+      ];
+      let allowedKeys = [
+        'title', 'brand', 'store', 'category', 'highlight', 'description',
+        'imageUrl', 'pricingMode', 'dealPrice', 'mrp', 'affiliateUrl',
+        'isBestDeal', 'isLatest', 'isTrending', 'lastChecked',
+        'createdBy', 'createdAt', 'updatedAt'
+      ];
+      let validCategories = [
+        'Mobiles', 'Laptops', 'TVs', 'Electronics',
+        'Home Appliances', 'Fashion', 'Accessories'
+      ];
+
+      let validPriceNumbers = (
+        data.pricingMode == 'live_check' &&
+        !('dealPrice' in data) &&
+        !('mrp' in data)
+      ) || (
+        data.pricingMode == 'verified' &&
+        'dealPrice' in data &&
+        data.dealPrice is number &&
+        data.dealPrice > 0 &&
+        data.dealPrice <= 10000000 &&
+        (
+          !('mrp' in data) ||
+          (data.mrp is number && data.mrp >= data.dealPrice && data.mrp <= 10000000)
+        )
+      );
+
+      return data.keys().hasAll(requiredKeys) &&
+        data.keys().hasOnly(allowedKeys) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 180 &&
+        data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 80 &&
+        data.store is string && data.store in ['Amazon', 'Flipkart'] &&
+        data.category is string && data.category in validCategories &&
+        data.highlight is string && data.highlight.size() <= 200 &&
+        data.description is string && data.description.size() <= 1200 &&
+        data.imageUrl is string && data.imageUrl.size() >= 1 && data.imageUrl.size() <= 250000 &&
+        data.pricingMode is string && data.pricingMode in ['verified', 'live_check'] &&
+        data.affiliateUrl is string && data.affiliateUrl.size() >= 8 && data.affiliateUrl.size() <= 1000 &&
+        data.affiliateUrl.matches('^https?://.*') &&
+        data.isBestDeal is bool &&
+        data.isLatest is bool &&
+        data.isTrending is bool &&
+        data.lastChecked is string && data.lastChecked.size() >= 2 && data.lastChecked.size() <= 40 &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        validPriceNumbers;
+    }
+
+    function isValidSettings(data) {
+      let keysList = ['amazonTag', 'flipkartAffId', 'catalogInitialized', 'updatedBy', 'updatedAt'];
+      return data.keys().hasAll(keysList) &&
+        data.keys().hasOnly(keysList) &&
+        data.amazonTag is string && data.amazonTag.size() <= 80 &&
+        data.flipkartAffId is string && data.flipkartAffId.size() <= 80 &&
+        data.catalogInitialized is bool &&
+        data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidInquiry(data) {
+      let keysList = ['name', 'email', 'topic', 'message', 'resolved', 'createdAt', 'updatedAt'];
+      let validTopics = [
+        'Suggest a Deal', 'Report Price Change', 'Business Inquiry', 'General Question'
+      ];
+      return data.keys().hasAll(keysList) &&
+        data.keys().hasOnly(keysList) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.topic is string && data.topic in validTopics &&
+        data.message is string && data.message.size() >= 3 && data.message.size() <= 2000 &&
+        data.resolved is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['role', 'createdAt']) &&
+        data.keys().hasOnly(['role', 'createdAt']) &&
+        data.role == 'admin' &&
+        data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Deals Catalog (Public read, Admin-only write)
+    match /deals/{dealId} {
+      allow get: if isValidId(dealId);
+      allow list: if true;
+
+      allow create: if isAdmin() &&
+        isValidId(dealId) &&
+        isValidDeal(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(dealId) &&
+        isValidDeal(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'brand', 'store', 'category', 'highlight', 'description',
+          'imageUrl', 'pricingMode', 'dealPrice', 'mrp', 'affiliateUrl',
+          'isBestDeal', 'isLatest', 'isTrending', 'lastChecked', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(dealId);
+    }
+
+    // 2. Affiliate Settings (Public get on 'affiliate' doc only, Admin-only write)
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'affiliate';
+      allow list: if false;
+
+      allow create: if isAdmin() &&
+        isValidId(settingId) &&
+        settingId == 'affiliate' &&
+        isValidSettings(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(settingId) &&
+        settingId == 'affiliate' &&
+        isValidSettings(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'amazonTag', 'flipkartAffId', 'catalogInitialized', 'updatedBy', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // 3. Customer Inquiries (Public create, Admin-only read/update/delete for PII isolation)
+    match /inquiries/{inquiryId} {
+      allow get: if isAdmin() && isValidId(inquiryId);
+      allow list: if isPrimaryAdmin();
+
+      allow create: if isValidId(inquiryId) &&
+        isValidInquiry(incoming()) &&
+        incoming().resolved == false &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(inquiryId) &&
+        isValidInquiry(incoming()) &&
+        incoming().name == existing().name &&
+        incoming().email == existing().email &&
+        incoming().topic == existing().topic &&
+        incoming().message == existing().message &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['resolved', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(inquiryId);
+    }
+
+    // 4. Admin Gate (Server-enforced admin check document)
+    match /admin_gate/{gateId} {
+      allow get: if isAdmin() && isValidId(gateId);
+      allow list: if false;
+      allow create, update: if isAdmin() &&
+        isValidId(gateId) &&
+        incoming().keys().hasAll(['active']) &&
+        incoming().keys().hasOnly(['active']) &&
+        incoming().active is bool;
+      allow delete: if false;
+    }
+
+    // 5. Admins Registry
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && request.auth.uid == adminUid;
+      allow list: if false;
+      allow create: if isPrimaryAdmin() &&
+        isValidId(adminUid) &&
+        isValidAdminUser(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isPrimaryAdmin() && isValidId(adminUid);
+    }
+  }
+}
