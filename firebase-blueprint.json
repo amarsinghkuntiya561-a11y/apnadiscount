@@ -1,0 +1,269 @@
+{
+  "entities": {
+    "Deal": {
+      "title": "Deal",
+      "description": "A curated shopping deal on Amazon India or Flipkart managed by the ApnaDiscount admin.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 180,
+          "description": "Full product title"
+        },
+        "brand": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Product brand name"
+        },
+        "store": {
+          "type": "string",
+          "enum": ["Amazon", "Flipkart"],
+          "maxLength": 20,
+          "description": "Retailer platform"
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Mobiles",
+            "Laptops",
+            "TVs",
+            "Electronics",
+            "Home Appliances",
+            "Fashion",
+            "Accessories"
+          ],
+          "maxLength": 40,
+          "description": "Product category"
+        },
+        "highlight": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Single-line product highlight"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1200,
+          "description": "Product description"
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 250000,
+          "description": "Product image path, HTTPS URL, or compressed image data URI"
+        },
+        "pricingMode": {
+          "type": "string",
+          "enum": ["verified", "live_check"],
+          "maxLength": 20,
+          "description": "Whether a verified static price is shown or live store check is used"
+        },
+        "dealPrice": {
+          "type": "number",
+          "description": "Verified selling price in INR"
+        },
+        "mrp": {
+          "type": "number",
+          "description": "Official Maximum Retail Price in INR"
+        },
+        "affiliateUrl": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 1000,
+          "pattern": "^https?://",
+          "description": "Outbound Amazon or Flipkart affiliate URL"
+        },
+        "isBestDeal": {
+          "type": "boolean",
+          "description": "Featured in Best Deals section"
+        },
+        "isLatest": {
+          "type": "boolean",
+          "description": "Featured in Latest Deals section"
+        },
+        "isTrending": {
+          "type": "boolean",
+          "description": "Featured in Trending Products section"
+        },
+        "lastChecked": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "description": "Human-readable verification month/date"
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID of the admin who created the deal"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update"
+        }
+      },
+      "required": [
+        "title",
+        "brand",
+        "store",
+        "category",
+        "highlight",
+        "description",
+        "imageUrl",
+        "pricingMode",
+        "affiliateUrl",
+        "isBestDeal",
+        "isLatest",
+        "isTrending",
+        "lastChecked",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AffiliateSettings": {
+      "title": "AffiliateSettings",
+      "description": "Public affiliate tracking tags and catalog initialization state.",
+      "type": "object",
+      "properties": {
+        "amazonTag": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Amazon Associate tracking tag"
+        },
+        "flipkartAffId": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Flipkart Affiliate ID"
+        },
+        "catalogInitialized": {
+          "type": "boolean",
+          "description": "Whether initial starter deals have been seeded to Firestore"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID of the admin who updated settings"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update"
+        }
+      },
+      "required": ["amazonTag", "flipkartAffId", "catalogInitialized", "updatedBy", "updatedAt"]
+    },
+    "Inquiry": {
+      "title": "Inquiry",
+      "description": "Customer inquiry submitted through the Contact Us page.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Sender full name"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "Sender email address"
+        },
+        "topic": {
+          "type": "string",
+          "enum": [
+            "Suggest a Deal",
+            "Report Price Change",
+            "Business Inquiry",
+            "General Question"
+          ],
+          "maxLength": 40,
+          "description": "Inquiry category"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 2000,
+          "description": "Inquiry message body"
+        },
+        "resolved": {
+          "type": "boolean",
+          "description": "Whether the admin has resolved the inquiry"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of submission"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last status update"
+        }
+      },
+      "required": ["name", "email", "topic", "message", "resolved", "createdAt", "updatedAt"]
+    },
+    "AdminGate": {
+      "title": "AdminGate",
+      "description": "Server-protected document readable only by authorized administrators to verify /admin login.",
+      "type": "object",
+      "properties": {
+        "active": {
+          "type": "boolean",
+          "description": "Status flag"
+        }
+      },
+      "required": ["active"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized admin UID record.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "maxLength": 20,
+          "description": "Admin role"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp"
+        }
+      },
+      "required": ["role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/deals/{dealId}": {
+      "schema": { "$ref": "#/entities/Deal" },
+      "description": "Publicly readable catalog of Amazon and Flipkart deals; writable only by authorized admins."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/AffiliateSettings" },
+      "description": "Public affiliate configuration at /settings/affiliate; writable only by authorized admins."
+    },
+    "/inquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/Inquiry" },
+      "description": "Customer inquiries; public users can create new inquiries, only authorized admins can read, update, or delete."
+    },
+    "/admin_gate/{gateId}": {
+      "schema": { "$ref": "#/entities/AdminGate" },
+      "description": "Protected verification document readable only by authorized admins."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized admin UID registry."
+    }
+  }
+}
